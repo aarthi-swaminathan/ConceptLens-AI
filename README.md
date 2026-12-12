@@ -1,93 +1,287 @@
 # ConceptLens AI
 
-A Chrome extension that turns any web page into an interactive concept map.
-**v0.4** connects it to **Gemini Flash** (or **Ollama** / Chrome's built-in AI), **streams** the reply as it arrives, and makes the model return **JSON that follows a schema**. Every reply is validated, and a failed reply is retried **once** with the error message.
+### Transform Webpages into Interactive Knowledge Maps
 
-## Assignment checklist
+**EAG V4 | Session 2 Assignment | AI-Powered Chrome Extension**
 
-| # | Requirement | Where |
+## Overview
+
+ConceptLens AI is a Chrome extension that transforms webpage content into interactive concept maps, helping users identify key ideas, understand relationships and navigate complex information more effectively.
+
+The project goes beyond conventional AI summarization by integrating structured outputs, schema validation, real-time streaming, automatic retry mechanisms and multi-model benchmarking.
+
+## Demo Video
+
+[Watch ConceptLens AI – EAG V4 Session 2](https://youtu.be/RUyDFTY68W0)
+
+## Problem Statement
+
+Webpages often contain large amounts of information, making it difficult for readers to identify important concepts and understand how they are connected.
+
+ConceptLens AI addresses this challenge by transforming unstructured webpage content into organized, interactive knowledge maps.
+
+## Key Features
+
+- Interactive concept map generation
+- Automatic extraction of key concepts
+- Relationship identification
+- Source passage mapping
+- Real-time LLM response streaming
+- Structured JSON output
+- Schema-based validation
+- Automatic retry with validation feedback
+- Human-in-the-loop review
+- Local keyword-based fallback
+- Multi-model performance benchmarking
+- Downloadable validation reports
+
+## Supported AI Providers
+
+| Provider | Model |
+|---|---|
+| Google Gemini | Gemini 3.8 Flash |
+| Google Gemini | Gemini 3.5 Flash-Lite |
+| Ollama | Llama 3.2 |
+| Chrome Built-in AI | Subject to browser availability |
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Webpage Content] --> B[Content Extraction]
+    B --> C[Prompt and JSON Schema]
+    C --> D[LLM Streaming Response]
+    D --> E[JSON Parsing]
+    E --> F[Schema Validation]
+    F --> G{Valid Response?}
+    G -->|Yes| H[Interactive Concept Map]
+    G -->|No| I[Retry Once with Error Feedback]
+    I --> J{Valid Response?}
+    J -->|Yes| H
+    J -->|No| K[Human Review]
+    K --> L[Local Keyword Map]
+```
+
+## Structured Output and Validation
+
+Every AI-generated response is expected to follow a predefined JSON schema containing:
+
+- Title
+- Concepts
+- Source passage identifiers
+- Concept explanations
+- Relationships between concepts
+
+The validation mechanism checks:
+
+- JSON syntax
+- Required fields
+- Correct data types
+- Permitted field lengths
+- Duplicate concept labels
+- Valid source passage identifiers
+- Supported relationship types
+- Valid relationship endpoints
+
+If validation fails, the error is returned to the model for one automatic retry.
+
+If the second attempt fails, the application requests human review and displays a local keyword-based concept map.
+
+Schema validation ensures structural consistency but does not independently guarantee factual or semantic accuracy.
+
+## EAG V4 Assignment Checklist
+
+| Requirement | Implementation |
+|---|---|
+| Extend Session 1 application | Original ConceptLens extension |
+| Connect real LLMs | Gemini, Ollama and Chrome AI |
+| Streaming responses | SSE, NDJSON and promptStreaming |
+| Structured JSON output | Predefined JSON schema |
+| Response validation | Custom validation engine |
+| Automatic retry | Maximum of two attempts |
+| Human intervention | Validation log and fallback |
+| Model benchmarking | Five baseline tasks |
+| Results documentation | RESULTS.md |
+| Video demonstration | YouTube demo |
+
+## Benchmark Evaluation
+
+The benchmark evaluates model integration using five baseline tasks:
+
+1. Photosynthesis
+2. Indian Monsoon
+3. Neural Networks
+4. Structured Outputs
+5. Water Cycle
+
+### Recorded Baseline Results
+
+Date: 12 December 2026
+
+| Metric | Gemini 3.8 Flash | Ollama Llama 3.2 |
 |---|---|---|
-| 1 | Session 1 Chrome extension | ConceptLens (local keyword concept maps) |
-| 2 | Connect to Gemini Flash / free LLMs / Ollama | `providers.js`: Gemini API (`gemini-3.8-flash`, `gemini-3.5-flash-lite`), Ollama (`/api/chat`), Chrome built-in |
-| 3 | Streaming | Gemini `streamGenerateContent?alt=sse`, Ollama NDJSON stream, Chrome `promptStreaming`; the panel shows the JSON arriving live |
-| 4 | JSON that follows a schema, validate every reply, retry once | `schema.js` (schema + validator), `ai.js` (`runValidatedLoop`, `MAX_TRIES = 2`) |
-| 5 | Baseline task set on two models, table of success, valid-JSON rate, latency, cost | `bench.html` → [RESULTS.md](RESULTS.md) |
-| 6 | Video + results table in repo | YouTube link below · [RESULTS.md](RESULTS.md) |
+| Tasks attempted | 5 | 5 |
+| Successful tasks | 3 | 0 |
+| Task success rate | 60% | 0% |
+| Valid received replies | 100% (3/3) | N/A |
+| Median successful latency | 31.75 seconds | N/A |
+| Estimated paid-tier cost | $0.0193 | $0 |
 
-**Demo video:** _add your YouTube link here_
+### Benchmark Observations
 
-## How the structured-output loop works
+- All three received Gemini responses passed validation.
+- Two Gemini tasks encountered service or network errors.
+- Ollama encountered HTTP 403 integration errors.
+- The Ollama failure does not establish poor model performance.
+- Integration fixes are documented in v0.4.3 and require a fresh benchmark to verify their effectiveness.
 
-```
-1. Send the prompt + JSON schema  ──►  model streams its reply (shown live)
-2. Parse the reply as JSON         ──►  any text before/after the JSON = rejected
-3. Validate every field            ──►  types, lengths, allowed relation types,
-                                        no duplicate labels, source passage must exist,
-                                        relations must join real concepts
-4. Failed? send the error back and ask again — once
-5. Still failed? hand it to a person: "⚠ Needs your review" + validation log,
-   and the local keyword map is shown instead
-```
+Detailed results are available in [RESULTS.md](RESULTS.md).
 
-The schema (`schema.js`):
+## Evaluation Metrics
 
-```json
-{
-  "title": "string (2–120)",
-  "concepts": [ { "label": "string (2–60)", "source_block": "cl-<n>", "why": "string (5–200)" } ],
-  "relations": [ { "from": "<concept label>", "to": "<concept label>",
-                   "type": "is part of | is a type of | causes | depends on | contrasts with | related to" } ]
-}
-```
+- Task success rate
+- First-attempt validation rate
+- Valid JSON response rate
+- End-to-end latency
+- Time to first token
+- Token consumption
+- Estimated API cost
 
-## Showing one success and one failure
+## Testing
 
-| Case | How to produce it | What you see |
-|---|---|---|
-| ✅ **Success** | Model settings → **Force JSON with schema** ticked → Save → Generate | "✓ … Passed schema validation on try 1 of 2" |
-| ❌ **Failure** | Untick **Force JSON with schema** → Save → Generate (Flash-Lite fails more often) | Model wraps or breaks the JSON → "Try 1 rejected" → retried once → "⚠ Needs your review" |
+Run the offline test suite using:
 
-After each run, open **Validation log → Download run report**. It saves `run-report-success-….md` or `run-report-failure-….md` with the model's replies, every validation error and the outcome. Example reports are in [`reports/`](reports/).
-
-With the schema sent, the model is forced into the format (structured-output mode), so failures are rare. Without it, you see how often a model breaks the format on its own, which is exactly what the validate-and-retry loop is for. A failure is never guaranteed, because it depends on the model's reply, so run it a few times if the first one passes.
-
-## Install
-
-1. `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → choose this folder.
-2. Pin ConceptLens, open any article, click the icon.
-3. Open **Model settings**:
-   - **Gemini**: get a free API key at [aistudio.google.com](https://aistudio.google.com/apikey), paste it, keep model `gemini-3.8-flash`, **Save**.
-   - **Ollama** (optional): install from ollama.com, run `ollama pull llama3.2` (or pick llama3.2 in the Ollama app), choose *Ollama*, model `llama3.2`. Keep Ollama running. The extension removes the `Origin` header on requests to `localhost:11434` (`ollama_rules.json`), so Ollama does not reject it with 403.
-4. Click **Generate concept map**.
-
-The API key is stored only in `chrome.storage.local` and is sent only to Google's Gemini API.
-
-## Benchmark (requirement 5)
-
-Settings → **Open benchmark**. It runs the 5-task baseline set (`bench/tasks.js`: photosynthesis, Indian monsoon, neural networks, structured outputs, water cycle) on **Model A** and **Model B**, then lets you download `RESULTS.md`, `results.csv` and raw JSON. Commit `RESULTS.md` here.
-
-Metrics:
-- **Success**: the task ended with a schema-valid reply (first try or the one retry)
-- **First-try valid**: valid on the first reply
-- **Valid-JSON rate**: share of *all* replies (incl. retries) that parsed as pure JSON and passed the schema
-- **Latency**: first prompt sent → final validated reply (incl. retry); TTFT = time to first streamed token
-- **Cost**: tokens × paid-tier list price ([Gemini pricing](https://aistudio.google.com/docs/pricing), Dec 2026). Free tier and Ollama = $0.
-
-## Tests
-
-```
+```bash
 node tests/run-tests.js
 ```
-37 tests, no network: the lesson's four cases (extra text, wrong type, bad value, valid), retry-once behaviour, Gemini SSE and Ollama NDJSON streaming parsers, cost maths, benchmark summary.
 
-## Files
+The documented test suite contains 37 offline tests covering:
 
-| File | Purpose |
+- JSON parsing
+- Schema validation
+- Incorrect data types
+- Invalid field values
+- Unexpected response text
+- Automatic retry behaviour
+- Gemini SSE streaming
+- Ollama NDJSON streaming
+- Cost calculations
+- Benchmark summaries
+
+## Installation
+
+1. Clone or download this repository.
+
+```bash
+git clone https://github.com/aarthi-swaminathan/ConceptLens-AI.git
+```
+
+2. Open Google Chrome.
+3. Navigate to `chrome://extensions`.
+4. Enable Developer Mode.
+5. Click Load Unpacked.
+6. Select the ConceptLens AI folder.
+7. Pin the extension to the Chrome toolbar.
+8. Open a webpage and launch ConceptLens AI.
+
+## Model Configuration
+
+### Google Gemini
+
+1. Obtain an API key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Open ConceptLens Model Settings.
+3. Select Gemini.
+4. Enter the API key.
+5. Select the model and save.
+
+### Ollama
+
+1. Install Ollama from [ollama.com](https://ollama.com).
+2. Download the model:
+
+```bash
+ollama pull llama3.2
+```
+
+3. Keep Ollama running.
+4. Select Ollama in Model Settings.
+5. Configure the model and generate the concept map.
+
+## Project Structure
+
+| File / Directory | Purpose |
 |---|---|
-| `schema.js` | JSON schema, `parseReply`, `validateConceptMap` |
-| `ai.js` | Prompt, validated loop with one retry, reply → map |
-| `providers.js` | Gemini / Ollama / Chrome built-in, all streaming; prices |
-| `engine.js` | Original local keyword engine (Session 1) |
-| `panel.html/js` | Side panel UI, settings, live stream view |
-| `bench.html`, `bench/` | Two-model benchmark and results export |
-| `tests/run-tests.js` | Offline tests |
+| schema.js | JSON schema and validation |
+| ai.js | AI orchestration and retry logic |
+| providers.js | LLM provider integrations |
+| engine.js | Local keyword extraction |
+| panel.html / panel.js | Extension user interface |
+| bench.html | Benchmark interface |
+| bench/ | Benchmark tasks and evaluation |
+| tests/ | Automated offline tests |
+| reports/ | Validation and execution reports |
+| RESULTS.md | Recorded benchmark results |
+
+## Privacy and Data Handling
+
+- Gemini API keys are stored in Chrome local storage.
+- API keys are sent to the corresponding Gemini API.
+- Extracted webpage content may be transmitted to the selected AI provider for processing.
+- Local keyword extraction provides an alternative when AI generation fails.
+
+## Real-World Applications
+
+- Educational content exploration
+- Research and literature review
+- Technical documentation
+- Independent learning
+- Knowledge organization
+- Professional training
+- Understanding complex articles
+
+## Limitations and Future Enhancements
+
+- Expand the benchmark with more diverse tasks.
+- Verify integration fixes through fresh benchmark runs.
+- Introduce semantic accuracy evaluation.
+- Improve concept relationship accuracy.
+- Optimize response latency and reliability.
+- Introduce automated testing through GitHub Actions.
+- Explore multimodal webpage understanding.
+- Improve accessibility and concept map visualization.
+
+## Key Learning Outcomes
+
+This project demonstrates the practical application of:
+
+- LLM integration
+- Prompt engineering
+- Structured outputs
+- Schema validation
+- Streaming responses
+- Error handling
+- Human-in-the-loop workflows
+- AI performance evaluation
+- Reliability engineering
+
+## Project Vision
+
+ConceptLens AI aims to bridge the gap between information
+and understanding by making digital content more structured,
+interactive and meaningful.
+
+The objective is not simply to generate AI responses, but
+to build AI-powered applications whose outputs can be
+validated, evaluated and improved.
+
+## Developed By
+
+**Aarthi Swaminathan**
+
+Mathematics Educator | AI Learner
+
+**EAG V4 – School of AI**
+
+---
+
+*Turning information into understanding, one concept at a time.*
