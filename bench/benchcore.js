@@ -4,12 +4,12 @@
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Run every task on one model. Returns one row per task.
-async function runModel(cfg, callModel, tasks, { gapMs = 0, onProgress } = {}) {
+async function runModel(cfg, callModel, tasks, { gapMs = 0, onProgress, constrained = true } = {}) {
   const rows = [];
   for (let i = 0; i < tasks.length; i++) {
     const t = tasks[i];
     onProgress && onProgress({ cfg, task: t, index: i, phase: 'start' });
-    const r = await aiConceptMap(t, callModel, step => onProgress && onProgress({ cfg, task: t, index: i, phase: 'step', step }));
+    const r = await aiConceptMap(t, callModel, step => onProgress && onProgress({ cfg, task: t, index: i, phase: 'step', step }), { constrained });
     const usage = r.attempts.reduce((u, a) => ({ input: u.input + (a.usage?.input || 0), output: u.output + (a.usage?.output || 0) }), { input: 0, output: 0 });
     rows.push({
       model: providerLabel(cfg), modelId: cfg.provider === 'chrome' ? 'chrome-built-in' : cfg.model,
@@ -63,7 +63,7 @@ const money = x => x === 0 ? '$0.00' : x < 0.01 ? '$' + x.toFixed(5) : '$' + x.t
 function toMarkdown(summary, rows, meta = {}) {
   const L = [];
   L.push('# ConceptLens benchmark results', '');
-  L.push(`Run on ${meta.date || new Date().toISOString().slice(0, 10)} · ${rows.length ? summary[0].tasks : 0} baseline tasks per model · schema validation with one retry.`, '');
+  L.push(`Run on ${meta.date || new Date().toISOString().slice(0, 10)} · ${rows.length ? summary[0].tasks : 0} baseline tasks per model · schema validation with one retry · schema sent to model: ${meta.constrained === false ? 'no (prompt only)' : 'yes'}.`, '');
   L.push('| Model | Success | First-try valid | Valid-JSON rate | Median latency | Median time to first token | Tokens (in / out) | Cost (paid-tier price) |');
   L.push('|---|---|---|---|---|---|---|---|');
   for (const s of summary) {

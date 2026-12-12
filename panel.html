@@ -22,6 +22,7 @@
     </datalist>
     <label id="keyRow">Gemini API key <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key from aistudio.google.com"></label>
     <label id="ollamaRow">Ollama URL <input id="ollamaUrl" placeholder="http://localhost:11434"></label>
+    <label class="check"><input type="checkbox" id="constrained" checked> Force JSON with schema (structured-output mode). Untick to send the prompt only and see real format failures.</label>
     <div class="row"><button id="save">Save settings</button><button id="bench" class="ghost">Open benchmark</button></div>
     <p class="note">Your key is stored only in this browser (chrome.storage.local) and sent only to Google's Gemini API.</p>
   </details>
@@ -30,7 +31,7 @@
   <button id="analyze">Generate concept map</button>
   <p id="status" role="status">Open a webpage to begin.</p>
   <pre id="stream" hidden></pre>
-  <details id="log" hidden><summary>Validation log</summary><ol id="logList"></ol></details>
+  <details id="log" hidden><summary>Validation log</summary><ol id="logList"></ol><button id="report" class="ghost">Download run report</button></details>
 
   <div class="tools"><button id="minus">−</button><button id="plus">+</button><button id="reset">Reset view</button><button id="expand">More concepts</button></div>
   <div id="viewport"><svg id="graph" viewBox="0 0 800 800"></svg></div>

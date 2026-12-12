@@ -101,6 +101,24 @@ const chunks = (s, n = 3) => { const out = []; const k = Math.ceil(s.length / n)
   out = await makeProvider({ provider: 'chrome' }, { LM })([{ role: 'user', content: 'x' }], CONCEPT_MAP_SCHEMA);
   check('Built-in promptStreaming reassembled', out.text === V);
 
+
+  console.log('Unconstrained mode + run report');
+  calls = [];
+  const gemFree = async (url, opts) => { calls.push(JSON.parse(opts.body)); return streamResponse(sse(['```json\n' + V + '\n```'], { promptTokenCount: 10, candidatesTokenCount: 10 })); };
+  const freeCall = makeProvider({ provider: 'gemini', model: 'gemini-3.5-flash-lite', apiKey: 'k' }, { fetchFn: gemFree });
+  const data = { url: 'https://x', title: 'T', blocks: ids.map((id, i) => ({ id, text: 'Passage ' + i + ' about schemas and validation loops.' })) };
+  let fr = await aiConceptMap(data, freeCall, null, { constrained: false });
+  check('Unconstrained: no schema sent to Gemini', calls.every(b => !b.generationConfig));
+  check('Unconstrained fenced reply -> real failure after 2 tries', !fr.ok && fr.attempts.length === 2 && /not pure JSON/.test(fr.attempts[1].errors[0]));
+  const failRep = runReport(fr, { engine: 'Gemini · gemini-3.5-flash-lite (prompt only)', page: 'T', url: 'https://x' });
+  check('Failure report says FAILURE and lists both tries', /FAILURE/.test(failRep) && /Try 1 — ❌ rejected/.test(failRep) && /Try 2 — ❌ rejected/.test(failRep) && /prompt only/.test(failRep));
+  calls = [];
+  const okCall = makeProvider({ provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'k' }, { fetchFn: async (u, o) => { calls.push(JSON.parse(o.body)); return streamResponse(sse([V], { promptTokenCount: 5, candidatesTokenCount: 5 })); } });
+  const sr = await aiConceptMap(data, okCall, null);
+  const okRep = runReport(sr, { engine: 'Gemini · gemini-3.8-flash', page: 'T' });
+  check('Constrained: schema sent', !!calls[0].generationConfig.responseFormat);
+  check('Success report says SUCCESS with accepted try', sr.ok && /SUCCESS/.test(okRep) && /Try 1 — ✅ accepted/.test(okRep));
+
   console.log('Cost');
   check('Flash cost from list price', Math.abs(costUSD('gemini-3.8-flash', { input: 1e6, output: 1e6 }) - 4.5) < 1e-9);
   check('Ollama/unknown cost is $0', costUSD('llama3.2', { input: 5000, output: 5000 }) === 0);

@@ -51,6 +51,7 @@ $('run').onclick = async () => {
       log(`▶ ${providerLabel(cfg)}`);
       const call = makeProvider(cfg);
       const r = await runModel(cfg, call, BENCH_TASKS, {
+        constrained: $('constrained').checked,
         gapMs: Number($('gap').value || 0) * 1000,
         onProgress: e => {
           if (e.phase === 'step' && e.step.phase === 'asking') { pre.hidden = false; pre.textContent = ''; }
@@ -62,7 +63,7 @@ $('run').onclick = async () => {
       rows.push(...r);
     }
     const summary = summarise(rows);
-    last = { date: new Date().toISOString(), tasks: BENCH_TASKS.map(t => t.id), summary, rows };
+    last = { date: new Date().toISOString(), constrained: $('constrained').checked, tasks: BENCH_TASKS.map(t => t.id), summary, rows };
     $('results').replaceChildren(table(summary));
     ['dlMd', 'dlCsv', 'dlJson'].forEach(id => $(id).disabled = false);
     log('Done.', 'ok');
@@ -70,6 +71,6 @@ $('run').onclick = async () => {
   pre.hidden = true; $('run').disabled = false;
 };
 
-$('dlMd').onclick = () => save(toMarkdown(last.summary, last.rows, { date: last.date.slice(0, 10) }), 'text/markdown', 'RESULTS.md');
+$('dlMd').onclick = () => save(toMarkdown(last.summary, last.rows, { date: last.date.slice(0, 10), constrained: last.constrained }), 'text/markdown', 'RESULTS.md');
 $('dlCsv').onclick = () => save(toCSV(last.rows), 'text/csv', 'results.csv');
 $('dlJson').onclick = () => save(JSON.stringify(last, null, 2), 'application/json', 'results.json');

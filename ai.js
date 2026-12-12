@@ -28,6 +28,7 @@ function buildPrompt(title, passages) {
     '',
     'Rules:',
     '- Return ONLY a JSON object that matches the schema. No text before or after it, no markdown.',
+    '- Shape: {"title": string, "concepts": [{"label": string, "source_block": "cl-<n>", "why": string}], "relations": [{"from": label, "to": label, "type": string}]}',
     '- 6 to 15 concepts. Each label is a short noun phrase (2–60 characters), no duplicates.',
     '- source_block must be the id of the passage where the concept appears, e.g. "cl-3".',
     '- why: one short sentence (5–200 characters) on why the concept matters on this page.',
@@ -37,7 +38,9 @@ function buildPrompt(title, passages) {
 
 // callModel(messages, schema, onChunk) -> { text, usage, ttftMs }   (see providers.js)
 // onStep(info): progress for the UI — phases: asking, streaming, rejected, accepted
-async function runValidatedLoop(callModel, prompt, blockIds, onStep, maxTries = MAX_TRIES) {
+// constrained = true: the schema is also sent to the model (structured-output mode), so it is forced to follow it.
+// constrained = false: only the prompt asks for JSON — shows how often a model breaks the format on its own.
+async function runValidatedLoop(callModel, prompt, blockIds, onStep, maxTries = MAX_TRIES, constrained = true) {
   const attempts = [];
   const messages = [{ role: 'user', content: prompt }];
   const t0 = Date.now();
@@ -46,7 +49,7 @@ async function runValidatedLoop(callModel, prompt, blockIds, onStep, maxTries = 
     const ta = Date.now();
     let out;
     try {
-      out = await callModel(messages, CONCEPT_MAP_SCHEMA, text => onStep && onStep({ attempt, phase: 'streaming', text }));
+      out = await callModel(messages, constrained ? CONCEPT_MAP_SCHEMA : null, text => onStep && onStep({ attempt, phase: 'streaming', text }));
     } catch (e) {
       attempts.push({ attempt, errors: ['Model error: ' + e.message], parsed: false, ms: Date.now() - ta, usage: { input: 0, output: 0 } });
       onStep && onStep({ attempt, phase: 'rejected', errors: attempts.at(-1).errors });
@@ -85,11 +88,38 @@ function toMap(value, data) {
 }
 
 // One full run on one page with one model.
-async function aiConceptMap(data, callModel, onStep) {
+async function aiConceptMap(data, callModel, onStep, { constrained = true } = {}) {
   const passages = pickPassages(data.blocks);
-  const result = await runValidatedLoop(callModel, buildPrompt(data.title || 'Webpage', passages), passages.map(p => p.id), onStep);
+  const prompt = buildPrompt(data.title || 'Webpage', passages);
+  const result = await runValidatedLoop(callModel, prompt, passages.map(p => p.id), onStep, MAX_TRIES, constrained);
+  result.prompt = prompt; result.constrained = constrained;
   if (result.ok) result.map = toMap(result.value, data);
   return result;
 }
 
-if (typeof module !== 'undefined') module.exports = { MAX_TRIES, runValidatedLoop, toMap, aiConceptMap, buildPrompt, pickPassages };
+// A readable Markdown report of one run — for your assignment write-up.
+function runReport(result, { engine, page, url, date } = {}) {
+  const L = [];
+  const ok = result.ok;
+  L.push(`# ConceptLens run report — ${ok ? 'SUCCESS' : 'FAILURE (handed to a person)'}`, '');
+  L.push(`- **Date:** ${date || new Date().toISOString()}`);
+  L.push(`- **Page:** ${page || ''}${url ? ' (' + url + ')' : ''}`);
+  L.push(`- **Model:** ${engine || ''}`);
+  L.push(`- **Schema sent to the model:** ${result.constrained === false ? 'No — prompt only (unconstrained)' : 'Yes — structured-output mode'}`);
+  L.push(`- **Outcome:** ${ok ? `valid reply on try ${result.attempts.length} of ${MAX_TRIES}` : `no valid reply after ${result.attempts.length} ${result.attempts.length === 1 ? 'try' : 'tries'} — shown to the user as "Needs your review"`}`);
+  L.push(`- **Total time:** ${((result.totalMs || 0) / 1000).toFixed(2)} s`, '');
+  L.push('## The loop', '', '1. Send the prompt and the schema', '2. Parse the reply as JSON', '3. Validate each field against the schema', '4. If it fails, send the error back and ask again (once)', '5. If it still fails, hand the case to a person', '');
+  for (const a of result.attempts) {
+    L.push(`## Try ${a.attempt} — ${a.errors.length ? '❌ rejected' : '✅ accepted'}`, '');
+    L.push(`Time: ${((a.ms || 0) / 1000).toFixed(2)} s · tokens in/out: ${a.usage?.input || 0}/${a.usage?.output || 0}`, '');
+    if (a.reply !== undefined) L.push('Model reply:', '', '~~~~', a.reply, '~~~~', '');
+    L.push(a.errors.length ? 'Validation errors:' : 'Validation: every field matched the schema.', '');
+    for (const e of a.errors) L.push('- ' + e);
+    if (a.errors.length && a.attempt < result.attempts.length) L.push('', '→ These errors were sent back to the model with a request to fix them.');
+    L.push('');
+  }
+  L.push('## Prompt sent on try 1', '', '~~~~', result.prompt || '', '~~~~', '');
+  return L.join('\n');
+}
+
+if (typeof module !== 'undefined') module.exports = { runReport, MAX_TRIES, runValidatedLoop, toMap, aiConceptMap, buildPrompt, pickPassages };

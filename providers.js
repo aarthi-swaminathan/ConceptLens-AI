@@ -59,10 +59,10 @@ function geminiProvider({ apiKey, model, fetchFn }) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
     const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
     const s = geminiSchema(schema);
-    const bodies = [
+    const bodies = schema ? [
       { contents, generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: s } } } },
       { contents, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: s } } // older field names
-    ];
+    ] : [{ contents }]; // schema = null: unconstrained, the model only sees the prompt
     const t0 = Date.now(); let res;
     for (const body of bodies) {
       res = await f(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body) });
@@ -92,7 +92,7 @@ function ollamaProvider({ baseUrl, model, fetchFn }) {
     const t0 = Date.now();
     const res = await f((baseUrl || 'http://localhost:11434').replace(/\/$/, '') + '/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, stream: true, format: schema, options: { temperature: 0 } })
+      body: JSON.stringify({ model, messages, stream: true, ...(schema ? { format: schema } : {}), options: { temperature: 0 } })
     }).catch(() => { throw new Error('Could not reach Ollama. Is it running? (ollama serve)'); });
     if (!res.ok) throw await httpError(res);
     let text = '', ttftMs = null; const usage = { input: 0, output: 0 };
@@ -119,10 +119,10 @@ function chromeProvider({ LM }) {
       const t0 = Date.now(); let text = '', ttftMs = null;
       const last = messages[messages.length - 1].content;
       if (session.promptStreaming) {
-        for await (const piece of session.promptStreaming(last, { responseConstraint: schema })) {
+        for await (const piece of session.promptStreaming(last, schema ? { responseConstraint: schema } : {})) {
           if (ttftMs === null) ttftMs = Date.now() - t0; text += piece; onChunk && onChunk(text);
         }
-      } else { text = await session.prompt(last, { responseConstraint: schema }); ttftMs = Date.now() - t0; onChunk && onChunk(text); }
+      } else { text = await session.prompt(last, schema ? { responseConstraint: schema } : {}); ttftMs = Date.now() - t0; onChunk && onChunk(text); }
       return { text, usage: { input: 0, output: 0 }, ttftMs };
     } finally { session.destroy && session.destroy(); }
   };

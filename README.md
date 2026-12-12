@@ -40,6 +40,17 @@ The schema (`schema.js`):
 }
 ```
 
+## Showing one success and one failure
+
+| Case | How to produce it | What you see |
+|---|---|---|
+| ✅ **Success** | Model settings → **Force JSON with schema** ticked → Save → Generate | "✓ … Passed schema validation on try 1 of 2" |
+| ❌ **Failure** | Untick **Force JSON with schema** → Save → Generate (Flash-Lite fails more often) | Model wraps or breaks the JSON → "Try 1 rejected" → retried once → "⚠ Needs your review" |
+
+After each run, open **Validation log → Download run report**. It saves `run-report-success-….md` or `run-report-failure-….md` with the model's replies, every validation error and the outcome. Example reports are in [`reports/`](reports/).
+
+With the schema sent, the model is forced into the format (structured-output mode), so failures are rare. Without it, you see how often a model breaks the format on its own, which is exactly what the validate-and-retry loop is for. A failure is never guaranteed, because it depends on the model's reply, so run it a few times if the first one passes.
+
 ## Install
 
 1. `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → choose this folder.

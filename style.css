@@ -10,3 +10,6 @@ button.ghost{background:white;color:#205c83;border:1px solid #205c83}
 .engine{font-size:13px;color:#205c83;margin:4px 0}
 #stream{background:#0f1b2a;color:#9fe3b0;font:12px ui-monospace,Consolas,monospace;max-height:160px;overflow:auto;padding:8px;border-radius:8px;white-space:pre-wrap;word-break:break-all}
 [hidden]{display:none!important}
+
+#settings label.check{flex-direction:row;align-items:flex-start;gap:8px}
+#log button{margin-top:6px}
