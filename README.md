@@ -57,7 +57,7 @@ With the schema sent, the model is forced into the format (structured-output mod
 2. Pin ConceptLens, open any article, click the icon.
 3. Open **Model settings**:
    - **Gemini**: get a free API key at [aistudio.google.com](https://aistudio.google.com/apikey), paste it, keep model `gemini-3.8-flash`, **Save**.
-   - **Ollama** (optional): install from ollama.com, run `ollama pull llama3.2`, choose *Ollama*, model `llama3.2`.
+   - **Ollama** (optional): install from ollama.com, run `ollama pull llama3.2` (or pick llama3.2 in the Ollama app), choose *Ollama*, model `llama3.2`. Keep Ollama running. The extension removes the `Origin` header on requests to `localhost:11434` (`ollama_rules.json`), so Ollama does not reject it with 403.
 4. Click **Generate concept map**.
 
 The API key is stored only in `chrome.storage.local` and is sent only to Google's Gemini API.

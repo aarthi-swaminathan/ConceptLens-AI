@@ -56,6 +56,9 @@ async function httpError(res) {
   return new Error(msg);
 }
 
+let TRANSIENT_WAIT_MS = 5000;
+const setTransientWait = ms => { TRANSIENT_WAIT_MS = ms; };
+
 // ---------- Gemini (Google AI Studio API key) ----------
 function geminiProvider({ apiKey, model, fetchFn }) {
   const f = fetchFn || fetch;
@@ -71,8 +74,21 @@ function geminiProvider({ apiKey, model, fetchFn }) {
       { contents, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: s } }
     ]);
     const t0 = Date.now(); let res;
+    // Google sometimes answers "high demand" (503/429/500) or the connection drops.
+    // That is not the model's fault, so we wait and send the SAME request once more.
+    // (This is separate from the validation retry, which only happens for bad JSON.)
+    const send = async body => {
+      const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body) };
+      let r;
+      try { r = await f(url, opts); } catch (e) { r = null; }
+      if (!r || [429, 500, 503].includes(r.status)) {
+        await new Promise(ok => setTimeout(ok, TRANSIENT_WAIT_MS));
+        r = await f(url, opts);
+      }
+      return r;
+    };
     for (let i = state.good ?? 0; i < bodies.length; i++) {
-      res = await f(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(bodies[i]) });
+      res = await send(bodies[i]);
       if (res.status !== 400) { if (schema && res.ok) state.good = i; break; }
     }
     if (!res.ok) throw await httpError(res);
@@ -101,6 +117,8 @@ function ollamaProvider({ baseUrl, model, fetchFn }) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, messages, stream: true, ...(schema ? { format: schema } : {}), options: { temperature: 0 } })
     }).catch(() => { throw new Error('Could not reach Ollama. Is it running? (ollama serve)'); });
+    if (res.status === 403) throw new Error('403 Forbidden: Ollama refused the request. Reload the extension (v0.4.3+ fixes this), or set OLLAMA_ORIGINS=chrome-extension://* and restart Ollama.');
+    if (res.status === 404) throw new Error(`Ollama has no model "${model}". Download it first (ollama pull ${model}).`);
     if (!res.ok) throw await httpError(res);
     let text = '', ttftMs = null; const usage = { input: 0, output: 0 };
     for await (const line of readLines(res.body)) {
@@ -145,4 +163,4 @@ function providerLabel(cfg) {
   return cfg.provider === 'chrome' ? 'Chrome built-in (Gemini Nano)' : `${cfg.provider === 'gemini' ? 'Gemini' : 'Ollama'} · ${cfg.model}`;
 }
 
-if (typeof module !== 'undefined') module.exports = { PRICES, costUSD, geminiSchema, geminiMinimalSchema, makeProvider, providerLabel, geminiProvider, ollamaProvider, chromeProvider };
+if (typeof module !== 'undefined') module.exports = { setTransientWait, PRICES, costUSD, geminiSchema, geminiMinimalSchema, makeProvider, providerLabel, geminiProvider, ollamaProvider, chromeProvider };

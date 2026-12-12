@@ -95,6 +95,18 @@ const chunks = (s, n = 3) => { const out = []; const k = Math.ceil(s.length / n)
   msg = ''; try { await makeProvider({ provider: 'gemini', model: 'm', apiKey: '' })([], {}); } catch (e) { msg = e.message; }
   check('Missing key gives clear message', /Add your Gemini API key/.test(msg));
 
+  console.log('Transient errors');
+  setTransientWait(1);
+  calls = []; let k503 = 0;
+  const busy = async (url, opts) => { calls.push(1); return k503++ === 0 ? streamResponse('{"error":{"message":"This model is currently experiencing high demand."}}', 503) : streamResponse(sse([V], { promptTokenCount: 1, candidatesTokenCount: 1 })); };
+  out = await makeProvider({ provider: 'gemini', model: 'm', apiKey: 'k' }, { fetchFn: busy })([{ role: 'user', content: 'x' }], CONCEPT_MAP_SCHEMA);
+  check('503 high demand -> waits and resends once', out.text === V && calls.length === 2);
+  let kn = 0;
+  out = await makeProvider({ provider: 'gemini', model: 'm', apiKey: 'k' }, { fetchFn: async () => { if (kn++ === 0) throw new TypeError('network error'); return streamResponse(sse([V], { promptTokenCount: 1, candidatesTokenCount: 1 })); } })([{ role: 'user', content: 'x' }], CONCEPT_MAP_SCHEMA);
+  check('Network drop -> resends once', out.text === V);
+  msg = ''; try { await makeProvider({ provider: 'gemini', model: 'm', apiKey: 'k' }, { fetchFn: async () => streamResponse('{"error":{"message":"still busy"}}', 503) })([{ role: 'user', content: 'x' }], CONCEPT_MAP_SCHEMA); } catch (e) { msg = e.message; }
+  check('Still busy after resend -> clear error', msg === 'still busy');
+
   console.log('Ollama provider (NDJSON streaming)');
   calls = [];
   const olFetch = async (url, opts) => { calls.push({ url, body: JSON.parse(opts.body) }); return streamResponse(ndjson(chunks(V, 5), { prompt_eval_count: 700, eval_count: 180 })); };
@@ -104,6 +116,11 @@ const chunks = (s, n = 3) => { const out = []; const k = Math.ceil(s.length / n)
   check('Ollama /api/chat with format schema + stream', calls[0].url === 'http://localhost:11434/api/chat' && calls[0].body.stream === true && calls[0].body.format.type === 'object');
   msg = ''; try { await makeProvider({ provider: 'ollama', model: 'x' }, { fetchFn: async () => { throw new TypeError('Failed to fetch'); } })([{ role: 'user', content: 'x' }], {}); } catch (e) { msg = e.message; }
   check('Ollama not running -> clear message', /Is it running/.test(msg));
+  msg = ''; try { await makeProvider({ provider: 'ollama', model: 'x' }, { fetchFn: async () => streamResponse('', 403) })([{ role: 'user', content: 'x' }], {}); } catch (e) { msg = e.message; }
+  check('Ollama 403 -> explains the fix', /OLLAMA_ORIGINS/.test(msg));
+  const rules = require(path.join(root, 'ollama_rules.json')); const man = require(path.join(root, 'manifest.json'));
+  check('Origin-removal rule matches localhost:11434', new RegExp(rules[0].condition.regexFilter).test('http://localhost:11434/api/chat') && rules[0].action.requestHeaders[0].header === 'origin');
+  check('Manifest registers the rule', man.permissions.includes('declarativeNetRequest') && man.declarative_net_request.rule_resources[0].path === 'ollama_rules.json');
 
   console.log('Chrome built-in provider');
   const LM = { availability: async () => 'available', create: async () => ({ async *promptStreaming() { for (const c of chunks(V)) yield c; }, destroy() {} }) };

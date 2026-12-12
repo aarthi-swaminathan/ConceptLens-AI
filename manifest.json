@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "ConceptLens AI",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "permissions": [
     "activeTab",
     "scripting",
     "sidePanel",
     "tabs",
-    "storage"
+    "storage",
+    "declarativeNetRequest"
   ],
   "action": {
     "default_title": "ConceptLens"
@@ -22,5 +23,14 @@
     "https://*/*",
     "http://*/*"
   ],
-  "description": "Concept maps from any web page, with streaming AI (Gemini Flash, Ollama or Chrome built-in) and schema-validated JSON."
+  "description": "Concept maps from any web page, with streaming AI (Gemini Flash, Ollama or Chrome built-in) and schema-validated JSON.",
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ollama_origin",
+        "enabled": true,
+        "path": "ollama_rules.json"
+      }
+    ]
+  }
 }
