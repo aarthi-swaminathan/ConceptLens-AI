@@ -19,18 +19,23 @@ function costUSD(model, usage) {
   return (usage.input * p.input + usage.output * p.output) / 1e6;
 }
 
-// Gemini ignores keywords it doesn't support; we strip them so the request stays clean.
-// Our own validator (schema.js) still enforces lengths and patterns afterwards.
-function geminiSchema(s) {
-  if (Array.isArray(s)) return s.map(geminiSchema);
+// Gemini's structured-output feature rejects schemas it finds too complex
+// ("too many states for serving"), mainly because of array length limits.
+// So we send Gemini a simpler copy. Our own validator (schema.js) still enforces
+// every rule — lengths, item counts, patterns, enums — on the reply afterwards.
+const GEMINI_DROP = ['minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'additionalProperties'];
+function geminiSchema(s, drop = GEMINI_DROP) {
+  if (Array.isArray(s)) return s.map(x => geminiSchema(x, drop));
   if (!s || typeof s !== 'object') return s;
   const out = {};
   for (const [k, v] of Object.entries(s)) {
-    if (['minLength', 'maxLength', 'pattern'].includes(k)) continue;
-    out[k] = geminiSchema(v);
+    if (drop.includes(k)) continue;
+    out[k] = geminiSchema(v, drop);
   }
   return out;
 }
+// Last resort: field names and types only.
+const geminiMinimalSchema = s => geminiSchema(s, [...GEMINI_DROP, 'enum']);
 
 // Read a streamed HTTP body line by line.
 async function* readLines(body) {
@@ -54,19 +59,21 @@ async function httpError(res) {
 // ---------- Gemini (Google AI Studio API key) ----------
 function geminiProvider({ apiKey, model, fetchFn }) {
   const f = fetchFn || fetch;
+  const state = {}; // remembers which request shape worked, so later calls skip the failing ones
   return async function call(messages, schema, onChunk) {
     if (!apiKey) throw new Error('Add your Gemini API key in Settings.');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
     const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-    const s = geminiSchema(schema);
-    const bodies = schema ? [
+    // Try: simple schema (new field names, then older ones), then the minimal schema.
+    // A 400 means "this request shape or schema was not accepted", so we try the next one.
+    const bodies = !schema ? [{ contents }] : [geminiSchema(schema), geminiMinimalSchema(schema)].flatMap(s => [
       { contents, generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: s } } } },
-      { contents, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: s } } // older field names
-    ] : [{ contents }]; // schema = null: unconstrained, the model only sees the prompt
+      { contents, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: s } }
+    ]);
     const t0 = Date.now(); let res;
-    for (const body of bodies) {
-      res = await f(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body) });
-      if (res.status !== 400) break; // 400 = this field name not accepted, try the other one
+    for (let i = state.good ?? 0; i < bodies.length; i++) {
+      res = await f(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(bodies[i]) });
+      if (res.status !== 400) { if (schema && res.ok) state.good = i; break; }
     }
     if (!res.ok) throw await httpError(res);
     let text = '', ttftMs = null; const usage = { input: 0, output: 0 };
@@ -138,4 +145,4 @@ function providerLabel(cfg) {
   return cfg.provider === 'chrome' ? 'Chrome built-in (Gemini Nano)' : `${cfg.provider === 'gemini' ? 'Gemini' : 'Ollama'} · ${cfg.model}`;
 }
 
-if (typeof module !== 'undefined') module.exports = { PRICES, costUSD, geminiSchema, makeProvider, providerLabel, geminiProvider, ollamaProvider, chromeProvider };
+if (typeof module !== 'undefined') module.exports = { PRICES, costUSD, geminiSchema, geminiMinimalSchema, makeProvider, providerLabel, geminiProvider, ollamaProvider, chromeProvider };

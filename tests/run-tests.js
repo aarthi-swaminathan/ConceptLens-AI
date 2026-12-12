@@ -74,7 +74,16 @@ const chunks = (s, n = 3) => { const out = []; const k = Math.ceil(s.length / n)
   check('Gemini key in header, not URL', calls[0].headers['x-goog-api-key'] === 'TEST' && !/key=/.test(calls[0].url));
   check('Gemini sends JSON schema', calls[0].body.generationConfig.responseFormat.text.mimeType === 'APPLICATION_JSON' && calls[0].body.generationConfig.responseFormat.text.schema.required.includes('concepts'));
   check('Gemini roles mapped (assistant->model)', calls[0].body.contents[1].role === 'model');
-  check('Unsupported keywords stripped', !JSON.stringify(calls[0].body).includes('minLength'));
+  check('Complex keywords stripped for Gemini', !/minLength|maxItems|minItems|additionalProperties/.test(JSON.stringify(calls[0].body)));
+  check('Simple Gemini schema keeps enum', JSON.stringify(calls[0].body).includes('contrasts with'));
+  calls = [];
+  const tooComplex = async (url, opts) => { const b = JSON.parse(opts.body); calls.push(b); const sch = JSON.stringify(b.generationConfig); return sch.includes('"enum"') ? streamResponse('{"error":{"message":"The specified schema produces a constraint that has too many states for serving."}}', 400) : streamResponse(sse([V], { promptTokenCount: 1, candidatesTokenCount: 1 })); };
+  const tc = makeProvider({ provider: 'gemini', model: 'm', apiKey: 'k' }, { fetchFn: tooComplex });
+  out = await tc([{ role: 'user', content: 'x' }], CONCEPT_MAP_SCHEMA);
+  check('"Too many states" -> falls back to minimal schema', out.text === V && calls.length === 3 && !JSON.stringify(calls[2]).includes('"enum"'));
+  calls = [];
+  await tc([{ role: 'user', content: 'x' }], CONCEPT_MAP_SCHEMA);
+  check('Remembers working schema on next call (1 request)', calls.length === 1);
   calls = [];
   let n = 0;
   const gemFallback = async (url, opts) => { calls.push(JSON.parse(opts.body)); return n++ === 0 ? streamResponse('{"error":{"message":"Unknown name responseFormat"}}', 400) : streamResponse(sse([V], { promptTokenCount: 1, candidatesTokenCount: 1 })); };
