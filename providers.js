@@ -1,0 +1,141 @@
+// ConceptLens v0.4 — model providers, all with STREAMING.
+// Each provider: async call(messages, schema, onChunk) -> { text, usage: {input, output}, ttftMs }
+//   messages: [{ role: 'user' | 'assistant', content }]
+//   onChunk(textSoFar): called as the reply arrives, so the panel can show it live.
+
+// List prices per 1M tokens (USD), from https://aistudio.google.com/docs/pricing (checked Dec 2026).
+// Gemini's free tier costs $0; these are what the same calls would cost on the paid tier.
+const PRICES = {
+  'gemini-3.8-flash':      { input: 0.75, output: 3.75 },
+  'gemini-3.6-flash':      { input: 0.75, output: 3.75 },
+  'gemini-3-flash-preview':{ input: 0.50, output: 3.00 },
+  'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 },
+  'gemini-3.1-flash-lite': { input: 0.25, output: 1.50 },
+  'gemini-2.5-flash-lite': { input: 0.10, output: 0.40 }
+};
+function costUSD(model, usage) {
+  const p = PRICES[model];
+  if (!p || !usage) return 0; // Ollama / built-in / unknown model: runs locally, $0
+  return (usage.input * p.input + usage.output * p.output) / 1e6;
+}
+
+// Gemini ignores keywords it doesn't support; we strip them so the request stays clean.
+// Our own validator (schema.js) still enforces lengths and patterns afterwards.
+function geminiSchema(s) {
+  if (Array.isArray(s)) return s.map(geminiSchema);
+  if (!s || typeof s !== 'object') return s;
+  const out = {};
+  for (const [k, v] of Object.entries(s)) {
+    if (['minLength', 'maxLength', 'pattern'].includes(k)) continue;
+    out[k] = geminiSchema(v);
+  }
+  return out;
+}
+
+// Read a streamed HTTP body line by line.
+async function* readLines(body) {
+  const reader = body.getReader(); const dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { yield buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1); }
+  }
+  if (buf.trim()) yield buf;
+}
+
+async function httpError(res) {
+  let msg = res.status + ' ' + res.statusText;
+  try { const j = await res.json(); msg = j.error?.message || j.error || msg; } catch {}
+  return new Error(msg);
+}
+
+// ---------- Gemini (Google AI Studio API key) ----------
+function geminiProvider({ apiKey, model, fetchFn }) {
+  const f = fetchFn || fetch;
+  return async function call(messages, schema, onChunk) {
+    if (!apiKey) throw new Error('Add your Gemini API key in Settings.');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+    const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+    const s = geminiSchema(schema);
+    const bodies = [
+      { contents, generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: s } } } },
+      { contents, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: s } } // older field names
+    ];
+    const t0 = Date.now(); let res;
+    for (const body of bodies) {
+      res = await f(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body) });
+      if (res.status !== 400) break; // 400 = this field name not accepted, try the other one
+    }
+    if (!res.ok) throw await httpError(res);
+    let text = '', ttftMs = null; const usage = { input: 0, output: 0 };
+    for await (const line of readLines(res.body)) {
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim(); if (!data || data === '[DONE]') continue;
+      const j = JSON.parse(data);
+      const piece = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      if (piece) { if (ttftMs === null) ttftMs = Date.now() - t0; text += piece; onChunk && onChunk(text); }
+      if (j.usageMetadata) {
+        usage.input = j.usageMetadata.promptTokenCount || usage.input;
+        usage.output = (j.usageMetadata.candidatesTokenCount || 0) + (j.usageMetadata.thoughtsTokenCount || 0) || usage.output;
+      }
+    }
+    return { text, usage, ttftMs };
+  };
+}
+
+// ---------- Ollama (free, runs on your computer) ----------
+function ollamaProvider({ baseUrl, model, fetchFn }) {
+  const f = fetchFn || fetch;
+  return async function call(messages, schema, onChunk) {
+    const t0 = Date.now();
+    const res = await f((baseUrl || 'http://localhost:11434').replace(/\/$/, '') + '/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages, stream: true, format: schema, options: { temperature: 0 } })
+    }).catch(() => { throw new Error('Could not reach Ollama. Is it running? (ollama serve)'); });
+    if (!res.ok) throw await httpError(res);
+    let text = '', ttftMs = null; const usage = { input: 0, output: 0 };
+    for await (const line of readLines(res.body)) {
+      if (!line.trim()) continue;
+      const j = JSON.parse(line);
+      if (j.error) throw new Error(j.error);
+      const piece = j.message?.content || '';
+      if (piece) { if (ttftMs === null) ttftMs = Date.now() - t0; text += piece; onChunk && onChunk(text); }
+      if (j.done) { usage.input = j.prompt_eval_count || 0; usage.output = j.eval_count || 0; }
+    }
+    return { text, usage, ttftMs };
+  };
+}
+
+// ---------- Chrome built-in AI (Gemini Nano, on-device) ----------
+function chromeProvider({ LM }) {
+  return async function call(messages, schema, onChunk) {
+    LM = LM || (typeof LanguageModel !== 'undefined' ? LanguageModel : null);
+    if (!LM || ['unavailable', 'unsupported'].includes(await LM.availability().catch(() => 'unsupported')))
+      throw new Error("Chrome's built-in AI isn't available on this computer.");
+    const session = await LM.create({ initialPrompts: messages.slice(0, -1).map(m => ({ role: m.role, content: m.content })) });
+    try {
+      const t0 = Date.now(); let text = '', ttftMs = null;
+      const last = messages[messages.length - 1].content;
+      if (session.promptStreaming) {
+        for await (const piece of session.promptStreaming(last, { responseConstraint: schema })) {
+          if (ttftMs === null) ttftMs = Date.now() - t0; text += piece; onChunk && onChunk(text);
+        }
+      } else { text = await session.prompt(last, { responseConstraint: schema }); ttftMs = Date.now() - t0; onChunk && onChunk(text); }
+      return { text, usage: { input: 0, output: 0 }, ttftMs };
+    } finally { session.destroy && session.destroy(); }
+  };
+}
+
+// cfg: { provider: 'gemini' | 'ollama' | 'chrome', model, apiKey, ollamaUrl }
+function makeProvider(cfg, deps = {}) {
+  if (cfg.provider === 'gemini') return geminiProvider({ apiKey: cfg.apiKey, model: cfg.model, fetchFn: deps.fetchFn });
+  if (cfg.provider === 'ollama') return ollamaProvider({ baseUrl: cfg.ollamaUrl, model: cfg.model, fetchFn: deps.fetchFn });
+  return chromeProvider({ LM: deps.LM });
+}
+function providerLabel(cfg) {
+  return cfg.provider === 'chrome' ? 'Chrome built-in (Gemini Nano)' : `${cfg.provider === 'gemini' ? 'Gemini' : 'Ollama'} · ${cfg.model}`;
+}
+
+if (typeof module !== 'undefined') module.exports = { PRICES, costUSD, geminiSchema, makeProvider, providerLabel, geminiProvider, ollamaProvider, chromeProvider };

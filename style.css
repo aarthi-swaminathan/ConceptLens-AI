@@ -1,0 +1,12 @@
+*{box-sizing:border-box}body{font:15px system-ui;color:#17283d;background:#f4f7fb;margin:16px}h1{font-size:26px;margin-bottom:4px}h2{font-size:19px}button{background:#205c83;color:white;border:0;border-radius:8px;padding:10px;cursor:pointer;margin:3px 0}button:disabled{opacity:.45;cursor:default}.tools{display:flex;gap:5px;flex-wrap:wrap}#viewport{height:440px;background:white;border:1px solid #d5deea;border-radius:12px;overflow:hidden}svg{width:100%;height:100%;touch-action:none}#detail{white-space:pre-wrap;line-height:1.5}.note{font-size:12px;color:#526578}#status{overflow-wrap:anywhere}svg g{cursor:pointer}
+#log{background:white;border:1px solid #d5deea;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13px}#log li.bad{color:#b42318}#log li.good{color:#1a7f37}
+.sub{margin-top:0;color:#526578}
+#settings{background:white;border:1px solid #d5deea;border-radius:10px;padding:8px 12px;margin-bottom:10px}
+#settings summary{cursor:pointer;font-weight:600}
+#settings label{display:flex;flex-direction:column;gap:4px;font-size:13px;margin:8px 0}
+#settings input,#settings select{font:14px system-ui;padding:7px;border:1px solid #c3cfdd;border-radius:7px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button.ghost{background:white;color:#205c83;border:1px solid #205c83}
+.engine{font-size:13px;color:#205c83;margin:4px 0}
+#stream{background:#0f1b2a;color:#9fe3b0;font:12px ui-monospace,Consolas,monospace;max-height:160px;overflow:auto;padding:8px;border-radius:8px;white-space:pre-wrap;word-break:break-all}
+[hidden]{display:none!important}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head>
+<body>
+  <h1>ConceptLens AI</h1>
+  <p class="sub">Concept maps with validated, streaming AI</p>
+
+  <details id="settings">
+    <summary>Model settings</summary>
+    <label>Engine
+      <select id="provider">
+        <option value="local">Local keywords (no AI)</option>
+        <option value="gemini">Gemini API (free tier key)</option>
+        <option value="ollama">Ollama (local, free)</option>
+        <option value="chrome">Chrome built-in AI</option>
+      </select>
+    </label>
+    <label id="modelRow">Model <input id="model" list="models" placeholder="gemini-3.8-flash"></label>
+    <datalist id="models">
+      <option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-2.5-flash-lite">
+      <option value="llama3.2"><option value="qwen2.5:3b"><option value="gemma3:4b">
+    </datalist>
+    <label id="keyRow">Gemini API key <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key from aistudio.google.com"></label>
+    <label id="ollamaRow">Ollama URL <input id="ollamaUrl" placeholder="http://localhost:11434"></label>
+    <div class="row"><button id="save">Save settings</button><button id="bench" class="ghost">Open benchmark</button></div>
+    <p class="note">Your key is stored only in this browser (chrome.storage.local) and sent only to Google's Gemini API.</p>
+  </details>
+
+  <p id="engine" class="engine"></p>
+  <button id="analyze">Generate concept map</button>
+  <p id="status" role="status">Open a webpage to begin.</p>
+  <pre id="stream" hidden></pre>
+  <details id="log" hidden><summary>Validation log</summary><ol id="logList"></ol></details>
+
+  <div class="tools"><button id="minus">−</button><button id="plus">+</button><button id="reset">Reset view</button><button id="expand">More concepts</button></div>
+  <div id="viewport"><svg id="graph" viewBox="0 0 800 800"></svg></div>
+  <h2 id="label">Explore a concept</h2>
+  <p id="detail">Select a node to read its source.</p>
+  <button id="highlight" disabled>Highlight source</button> <button id="export" disabled>Export JSON</button> <button id="image" disabled>Export SVG</button>
+  <p class="note">AI replies must match a JSON schema. A failed reply is retried once with the error; if it fails again you are asked to review it.</p>
+
+  <script src="engine.js"></script>
+  <script src="schema.js"></script>
+  <script src="providers.js"></script>
+  <script src="ai.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>
