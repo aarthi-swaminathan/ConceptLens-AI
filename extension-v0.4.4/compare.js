@@ -67,17 +67,21 @@
       'ARTICLE:\n' + text;
   }
 
+  // Limits are part of the schema sent to the model. Ollama turns them into a grammar, so a small model
+  // cannot run on forever (for example by repeating "Italy" in the related list until it is cut off).
   const SCHEMA = {
     type: 'object',
-    properties: { concepts: { type: 'array', items: { type: 'object', properties: {
-      label: { type: 'string' }, quote: { type: 'string' }, related: { type: 'array', items: { type: 'string' } } },
-      required: ['label', 'quote'] } } },
-    required: ['concepts']
+    properties: { concepts: { type: 'array', minItems: 5, maxItems: 7, items: { type: 'object', properties: {
+      label: { type: 'string', maxLength: 60 }, quote: { type: 'string', maxLength: 200 },
+      related: { type: 'array', maxItems: 2, items: { type: 'string', maxLength: 60 } } },
+      required: ['label', 'quote', 'related'], additionalProperties: false } } },
+    required: ['concepts'], additionalProperties: false
   };
   const GEMINI_SCHEMA = { // Gemini's REST schema uses upper-case type names
     type: 'OBJECT',
-    properties: { concepts: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-      label: { type: 'STRING' }, quote: { type: 'STRING' }, related: { type: 'ARRAY', items: { type: 'STRING' } } },
+    properties: { concepts: { type: 'ARRAY', minItems: 5, maxItems: 7, items: { type: 'OBJECT', properties: {
+      label: { type: 'STRING', maxLength: 60 }, quote: { type: 'STRING', maxLength: 200 },
+      related: { type: 'ARRAY', maxItems: 2, items: { type: 'STRING', maxLength: 60 } } },
       required: ['label', 'quote'] } } },
     required: ['concepts']
   };
@@ -196,7 +200,7 @@
       let text = '', first = null, inTok = null, outTok = null, why = '';
       const r = await streamLines(base + '/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, stream: true, format, keep_alive: '10m', messages, options: { temperature: 0.2, num_ctx: 4096, num_predict: 900 } })
+        body: JSON.stringify({ model, stream: true, format, keep_alive: '10m', messages, options: { temperature: 0.1, repeat_penalty: 1.15, num_ctx: 4096, num_predict: 900 } })
       }, 300000, 90000, line => {
         if (!line.trim()) return;
         let j; try { j = JSON.parse(line); } catch (_) { return; }
