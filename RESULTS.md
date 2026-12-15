@@ -1,27 +1,60 @@
 # ConceptLens benchmark results
 
-> **Note (added when committing):** the Ollama row failed with `403 Forbidden` because Ollama blocks requests from Chrome extensions. That is a setup bug, not a model result; it is fixed in v0.4.3. The two Gemini failures were Google-side errors ("high demand" and a dropped connection); from v0.4.3 these are re-sent once automatically. A re-run will replace this table.
+Run on 15 December 2026 with ConceptLens v0.4.6 (exported from the extension). Raw file: [results/benchmark-2026-12-15-qwen2.5-1.5b-vs-gemini-3.1-flash-lite.md](results/benchmark-2026-12-15-qwen2.5-1.5b-vs-gemini-3.1-flash-lite.md).
 
-Run on 2026-12-12 · 5 baseline tasks per model · schema validation with one retry · schema sent to model: yes.
+Models: **Ollama qwen2.5:1.5b** (local, on a laptop CPU) and **Gemini gemini-3.1-flash-lite** (cloud).
+Tasks: 5 built-in articles on course topics (streaming, JSON schemas, tokens, agents, Ollama) plus the live page "ConceptLens AI". Each task was run once per model.
 
-| Model | Success | First-try valid | Valid-JSON rate | Median latency | Median time to first token | Tokens (in / out) | Cost (paid-tier price) |
-|---|---|---|---|---|---|---|---|
-| Gemini · gemini-3.8-flash | 3/5 (60%) | 60% | 100% of 3 replies | 31.75 s | 35.98 s | 1170 / 4907 | $0.0193 |
-| Ollama · llama3.2 | 0/5 (0%) | 0% | 0% of 0 replies | 0.01 s | 0.00 s | 0 / 0 | $0.00 |
-
-**Definitions.** *Success*: the task ended with a reply that passed the schema (first try or the one retry). *First-try valid*: passed on the first reply. *Valid-JSON rate*: share of all replies (including retries) that parsed as pure JSON **and** passed every schema check. *Latency*: from sending the first prompt to the final validated reply, including any retry. *Cost*: tokens × the model's paid-tier list price; on the Gemini free tier and with Ollama the actual cost is $0.
+| Measure | Ollama (qwen2.5:1.5b) | Gemini (gemini-3.1-flash-lite) |
+|---|---|---|
+| Tasks run | 6 | 6 |
+| Success rate (valid JSON and reliability of at least 70) | 83% (5/6) | 50% (3/6) |
+| Valid JSON on first try | 100% (6/6) | 50% (3/6): the other 3 got no reply |
+| Valid JSON after one retry | 100% | 50% |
+| Replies that needed the retry | 0 | 0 |
+| Average latency | 28.4 s | 2.3 s |
+| Average time to first token | 3.2 s | 1.4 s |
+| Average reliability (0-100) | 75 | 100 |
+| Tokens in / out | 2142 / 1455 | 1227 / 957 |
+| Cost | $0 (local) | $0.0028 at $0.30 in / $2.50 out per 1M tokens |
 
 ## Per task
 
-| Model | Task | Result | Tries | Latency | Tokens in/out | Concepts | Error |
-|---|---|---|---|---|---|---|---|
-| Gemini · gemini-3.8-flash | photosynthesis | ❌ failed | 1 | 10.69 s | 0/0 | 0 | Model error: This model is currently experiencing high demand. Spikes in demand are usuall |
-| Gemini · gemini-3.8-flash | monsoon | ✅ valid | 1 | 63.20 s | 400/1498 | 7 |  |
-| Gemini · gemini-3.8-flash | neural-networks | ❌ failed | 1 | 10.16 s | 0/0 | 0 | Model error: network error |
-| Gemini · gemini-3.8-flash | structured-outputs | ✅ valid | 1 | 31.75 s | 398/1511 | 7 |  |
-| Gemini · gemini-3.8-flash | water-cycle | ✅ valid | 1 | 37.61 s | 372/1898 | 9 |  |
-| Ollama · llama3.2 | photosynthesis | ❌ failed | 1 | 0.01 s | 0/0 | 0 | Model error: 403 Forbidden |
-| Ollama · llama3.2 | monsoon | ❌ failed | 1 | 0.01 s | 0/0 | 0 | Model error: 403 Forbidden |
-| Ollama · llama3.2 | neural-networks | ❌ failed | 1 | 0.00 s | 0/0 | 0 | Model error: 403 Forbidden |
-| Ollama · llama3.2 | structured-outputs | ❌ failed | 1 | 0.01 s | 0/0 | 0 | Model error: 403 Forbidden |
-| Ollama · llama3.2 | water-cycle | ❌ failed | 1 | 0.00 s | 0/0 | 0 | Model error: 403 Forbidden |
+| Task | Model | Success | Valid 1st try | Latency (s) | Reliability |
+|---|---|---|---|---|---|
+| How LLM streaming works | Ollama | yes | yes | 34.4 | 80 |
+| How LLM streaming works | Gemini | no | no | failed | - |
+| Structured output and JSON schemas | Ollama | yes | yes | 27.6 | 80 |
+| Structured output and JSON schemas | Gemini | yes | yes | 3.0 | 100 |
+| Tokens and context windows | Ollama | yes | yes | 25.9 | 90 |
+| Tokens and context windows | Gemini | no | no | failed | - |
+| How AI agents use tools | Ollama | yes | yes | 26.6 | 70 |
+| How AI agents use tools | Gemini | no | no | failed | - |
+| Running models locally with Ollama | Ollama | yes | yes | 26.0 | 80 |
+| Running models locally with Ollama | Gemini | yes | yes | 2.0 | 100 |
+| Current page: ConceptLens AI | Ollama | no | yes | 29.9 | 50 |
+| Current page: ConceptLens AI | Gemini | yes | yes | 1.9 | 100 |
+
+## What the results show
+
+- **Gemini is much faster** (about 2 s against about 28 s) and **more reliable** where it answered: every concept and quote it gave was found on the page (reliability 100).
+- **Ollama is free and private** and returned valid JSON every time, but its concepts and quotes matched the page less well (reliability 75). One task fell below the success threshold.
+- **The 50% Gemini success rate is a connection problem, not a quality problem.** All three Gemini failures were "Cannot reach the Gemini API. Check your internet connection." No Gemini reply was invalid. Version 0.4.7 retries dropped connections, so this table should be replaced by a fresh run.
+- Retry-with-error was never needed in this run, so it was exercised only by the offline tests (`tests/unit.js`).
+
+## One-page comparisons (same extension, single page)
+
+Page: Simple English Wikipedia, "Sonnet".
+
+| Measure | Ollama (qwen2.5:1.5b) | Gemini (gemini-3.1-flash-lite) |
+|---|---|---|
+| Time | 51.1 s | 2.8 s |
+| Concepts found on the page | 40% | 100% |
+| Quotes copied word for word | 0% | 100% |
+| Reliability | 20 | 100 |
+
+Raw exports: [results/page-comparison-sonnet-2026-12-15.md](results/page-comparison-sonnet-2026-12-15.md) and [results/page-comparison-sonnet-earlier-run.md](results/page-comparison-sonnet-earlier-run.md).
+
+## How to read the scores
+
+Reliability is the average of "concepts found on the page" and "quotes copied word for word", checked against the page text (no AI judge). Success needs a valid final reply and reliability of at least 70. Cost uses the price boxes in Model settings; check the current Gemini price for your model.

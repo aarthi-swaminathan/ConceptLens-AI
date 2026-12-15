@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "ConceptLens AI",
-  "version": "0.4.3",
+  "name": "ConceptLens AI - Model Comparison",
+  "version": "0.4.7",
   "permissions": [
     "activeTab",
+    "declarativeNetRequest",
     "scripting",
     "sidePanel",
-    "tabs",
     "storage",
-    "declarativeNetRequest"
+    "tabs"
   ],
   "action": {
     "default_title": "ConceptLens"
@@ -21,15 +21,16 @@
   },
   "host_permissions": [
     "https://*/*",
-    "http://*/*"
+    "http://*/*",
+    "http://localhost:11434/*",
+    "http://127.0.0.1:11434/*"
   ],
-  "description": "Concept maps from any web page, with streaming AI (Gemini Flash, Ollama or Chrome built-in) and schema-validated JSON.",
   "declarative_net_request": {
     "rule_resources": [
       {
         "id": "ollama_origin",
         "enabled": true,
-        "path": "ollama_rules.json"
+        "path": "rules.json"
       }
     ]
   }
