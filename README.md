@@ -25,7 +25,7 @@ EAG V4, Session 2 assignment. A Chrome extension (Manifest V3) that opens in the
 
 ## Demo video
 
-_Add the YouTube link here._
+https://youtu.be/NfWI4FClDw0
 
 ## Install
 
