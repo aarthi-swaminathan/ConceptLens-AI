@@ -20,7 +20,7 @@
 </div></section>
 <section id="bench"><h2>Benchmark: two models, same task set</h2>
 <p class="note">Runs built-in sample articles through Ollama and Gemini. Each reply is streamed, checked against the JSON schema, and retried once (with the error message) if invalid. Records success, valid-JSON rate, latency and cost.</p>
-<label>Number of tasks (1 to 5) <input id="bN" type="number" min="1" max="5" value="5"></label>
+<label>Number of tasks (1 to 5) <input id="bN" type="number" min="1" max="5" value="3"></label>
 <label><input id="bPage" type="checkbox" style="width:auto"> Also include the current page as a task</label>
 <button id="runBench">Run benchmark</button> <button id="stopBench" disabled>Stop after current task</button>
 <p id="benchStatus" role="status"></p>

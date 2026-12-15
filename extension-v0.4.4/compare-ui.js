@@ -35,7 +35,7 @@
     const msgs = [];
     const [o, g] = await Promise.allSettled([C.listModels('ollama', c), C.listModels('gemini', c)]);
     if (o.status === 'fulfilled') {
-      const pref = o.value.find(n => n === c.ollamaModel) || o.value[0];
+      const pref = o.value.find(n => n === c.ollamaModel) || o.value.find(n => /[:-]1b\b/.test(n)) || o.value[0]; // smallest model first: fastest on a laptop
       fill($('oModel'), o.value, pref); msgs.push('Ollama: ' + o.value.length + ' model(s) found.');
     } else msgs.push('Ollama: ' + o.reason.message);
     if (g.status === 'fulfilled' && g.value.length) {
@@ -166,7 +166,7 @@
     if (busy) return; busy = true; stop = false; $('runBench').disabled = true; $('stopBench').disabled = false;
     try {
       const c = cfg(); await save();
-      const n = Math.max(1, Math.min(5, parseInt($('bN').value, 10) || 5));
+      const n = Math.max(1, Math.min(5, parseInt($('bN').value, 10) || 3));
       const tasks = C.SAMPLE_TASKS.slice(0, n);
       if ($('bPage').checked) {
         $('benchStatus').textContent = 'Reading the current page…';

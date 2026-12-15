@@ -12,7 +12,7 @@
     geminiBase: 'https://generativelanguage.googleapis.com/v1beta',
     priceIn: 0.30, priceOut: 2.50 // USD per 1M tokens, edit in settings to match your model
   };
-    const MAX_PROMPT_CHARS = 4500;
+    const MAX_PROMPT_CHARS = 3000;
 
   // ---------- text helpers ----------
   const STOP = new Set('the and for with from that this are was were its into of to in on at by or an as is'.split(' '));
@@ -60,9 +60,9 @@
     return 'You are building a concept map of a web article.\n' +
       'Reply with ONLY JSON in this shape: {"concepts":[{"label":"...","quote":"...","related":["..."]}]}\n' +
       'Rules:\n' +
-      '- Give 8 to 10 concepts: the main ideas, people, places or terms of the article.\n' +
+      '- Give 5 to 7 concepts: the main ideas, people, places or terms of the article.\n' +
       '- label: 1 to 4 words, using wording found in the article.\n' +
-      '- quote: ONE short sentence (under 200 characters) copied word for word from the article that explains the concept. Never paraphrase or invent it.\n' +
+      '- quote: ONE short sentence (under 120 characters) copied word for word from the article that explains the concept. Never paraphrase or invent it.\n' +
       '- related: labels of up to 2 OTHER concepts from your own list that it is most closely related to.\n\n' +
       'ARTICLE:\n' + text;
   }
@@ -116,7 +116,7 @@
   // ---------- strict schema validation ----------
   // The model must return exactly this shape. Every reply is checked; one failure triggers one retry
   // that sends the exact error messages back to the model.
-  const RULES = { minConcepts: 5, maxConcepts: 15, maxLabel: 60, minQuote: 15, maxQuote: 400, maxRelated: 3 };
+  const RULES = { minConcepts: 5, maxConcepts: 10, maxLabel: 60, minQuote: 15, maxQuote: 400, maxRelated: 3 };
   function validateReply(raw) {
     const errors = [];
     const t = String(raw == null ? '' : raw).trim();
@@ -196,7 +196,7 @@
       let text = '', first = null, inTok = null, outTok = null, why = '';
       const r = await streamLines(base + '/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, stream: true, format, keep_alive: '10m', messages, options: { temperature: 0.2, num_ctx: 8192, num_predict: 2200 } })
+        body: JSON.stringify({ model, stream: true, format, keep_alive: '10m', messages, options: { temperature: 0.2, num_ctx: 4096, num_predict: 900 } })
       }, 300000, 90000, line => {
         if (!line.trim()) return;
         let j; try { j = JSON.parse(line); } catch (_) { return; }

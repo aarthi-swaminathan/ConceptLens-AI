@@ -71,7 +71,7 @@ const srv=http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',()=
  assert(r.results.ollama.ok&&r.results.ollama.retried&&!r.results.ollama.firstValid&&r.results.ollama.attempts===2);
  assert(r.results.gemini.ok&&r.results.gemini.retried);
  const second=seen.filter(s=>s.k==='o')[1].body.messages;assert.equal(second.length,3);assert(/not valid JSON/.test(second[2].content),'error text sent back');assert.equal(second[1].role,'assistant');
- const g2=seen.filter(s=>s.k==='g')[1].body.contents;assert.equal(g2.length,3);assert.equal(g2[1].role,'model');assert(/between 5 and 15|5 to 15/.test(g2[2].parts[0].text));
+ const g2=seen.filter(s=>s.k==='g')[1].body.contents;assert.equal(g2.length,3);assert.equal(g2[1].role,'model');assert(/5 to 10/.test(g2[2].parts[0].text));
  T('3 invalid reply -> one retry that includes the error message');
  // 4 still invalid after retry -> fail, exactly 2 attempts
  r=await run('garbage','good');assert(!r.results.ollama.ok&&r.results.ollama.attempts===2&&/Still invalid after one retry/.test(r.results.ollama.error));assert(r.results.gemini.ok&&!r.maps.ollama&&r.maps.gemini);
