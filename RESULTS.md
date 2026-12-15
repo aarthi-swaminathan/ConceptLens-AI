@@ -39,7 +39,7 @@ Tasks: 5 built-in articles on course topics (streaming, JSON schemas, tokens, ag
 
 - **Gemini is much faster** (about 2 s against about 28 s) and **more reliable** where it answered: every concept and quote it gave was found on the page (reliability 100).
 - **Ollama is free and private** and returned valid JSON every time, but its concepts and quotes matched the page less well (reliability 75). One task fell below the success threshold.
-- **The 50% Gemini success rate is a connection problem, not a quality problem.** All three Gemini failures were "Cannot reach the Gemini API. Check your internet connection." No Gemini reply was invalid. Version 0.4.7 retries dropped connections, so this table should be replaced by a fresh run.
+- **The 50% Gemini success rate is a connection problem, not a quality problem.** All three Gemini failures were "Cannot reach the Gemini API. Check your internet connection." No Gemini reply was invalid. Version 0.4.7 retries dropped connections.
 - Retry-with-error was never needed in this run, so it was exercised only by the offline tests (`tests/unit.js`).
 
 ## One-page comparisons (same extension, single page)

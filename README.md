@@ -72,7 +72,7 @@ Latest benchmark (6 tasks: 5 built-in course-topic articles and one live page, "
 | Average reliability (0-100) | 75 | 100 |
 | Cost | $0 (local) | $0.0028 at $0.30 in / $2.50 out per 1M tokens |
 
-The three Gemini failures were all "Cannot reach the Gemini API" (the connection dropped), not bad answers. Where Gemini answered, it was faster and more reliable than the small local model. From version 0.4.7 dropped connections are retried, so the table should be re-run to replace this one.
+The three Gemini failures were all "Cannot reach the Gemini API" (the connection dropped), not bad answers. Where Gemini answered, it was faster and more reliable than the small local model. Version 0.4.7 retries dropped connections.
 
 ## Tests
 
