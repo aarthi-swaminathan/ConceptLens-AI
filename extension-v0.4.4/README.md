@@ -4,6 +4,8 @@ A self-contained copy of the extension with the model-comparison features. It si
 
 Load it in Chrome: `chrome://extensions` > Developer mode > Load unpacked > pick this `extension-v0.4.4` folder.
 
+[Live v0.4.6 comparison on the Sonnet article](../reports/model-comparison-2026-12-15/README.md) includes the setup, two exported reports, and a screen recording.
+
 ## What is in it
 - Streaming for both models (Gemini over server-sent events, Ollama over NDJSON), shown live in the side panel.
 - A strict JSON schema. Every reply is validated; if it fails, the model is asked once more and the exact error message is sent back.
