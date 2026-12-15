@@ -11,6 +11,8 @@ Both models passed JSON validation in each reported run. The reliability score a
 
 [Watch or download the screen recording](conceptlens-demo.mp4). It shows model detection, the live comparison, the Gemini retry, and the results export.
 
+The [v0.4.6 benchmark export](../../extension-v0.4.4/results-table.md) covers the five built-in articles and an optional project-page task using the same model pair as the recorded Sonnet run.
+
 ## Reproduce the recorded run
 
 1. Start Ollama and run `ollama pull qwen2.5:1.5b` in a terminal.

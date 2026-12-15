@@ -17,4 +17,8 @@ Load it in Chrome: `chrome://extensions` > Developer mode > Load unpacked > pick
 ## Tests
 `node tests/unit.js` runs 14 checks against stand-in Ollama and Gemini servers (schema, streaming, retry with error message, error handling, 503 fallback, benchmark). They test the extension logic, not the quality of the real models.
 
-Put your own benchmark table (exported from the panel) next to this file as `results-table.md`.
+## Benchmark results
+
+[The v0.4.6 benchmark export](results-table.md) compares Ollama Qwen2.5 1.5B and Gemini 3.1 Flash-Lite on all five built-in articles plus an optional run on the ConceptLens project page. It includes success, valid-JSON rate, latency, estimated token cost, and per-task results.
+
+Across the five built-in tasks, Ollama succeeded on 5 of 5 and Gemini on 2 of 5. Gemini could not connect to its API on the other three tasks. The export's summary includes the optional page, and its average latency counts replies that passed validation. Gemini's cost is an estimate based on the prices entered in the extension.
